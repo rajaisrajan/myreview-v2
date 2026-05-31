@@ -3,13 +3,19 @@ info:
   # Do not change the title, if the title changes, the import paths will be broken
   title: Api
   version: 0.1.0
-  description: API specification
+  description: EzyReview - AI Google Review Generator API
 servers:
   - url: /api
     description: Base API path
 tags:
   - name: health
     description: Health operations
+  - name: businesses
+    description: Business management
+  - name: reviews
+    description: AI review generation
+  - name: admin
+    description: Admin operations
 paths:
   /healthz:
     get:
@@ -24,6 +30,262 @@ paths:
             application/json:
               schema:
                 $ref: "#/components/schemas/HealthStatus"
+
+  /businesses:
+    get:
+      operationId: listBusinesses
+      tags: [businesses, admin]
+      summary: List all businesses (admin)
+      parameters:
+        - name: category
+          in: query
+          schema:
+            type: string
+        - name: type
+          in: query
+          schema:
+            type: string
+        - name: status
+          in: query
+          schema:
+            type: string
+        - name: sortBy
+          in: query
+          schema:
+            type: string
+      responses:
+        "200":
+          description: List of businesses
+          content:
+            application/json:
+              schema:
+                type: array
+                items:
+                  $ref: "#/components/schemas/Business"
+    post:
+      operationId: createBusiness
+      tags: [businesses, admin]
+      summary: Create a new business
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: "#/components/schemas/BusinessInput"
+      responses:
+        "201":
+          description: Business created
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/Business"
+
+  /businesses/stats:
+    get:
+      operationId: getBusinessStats
+      tags: [businesses, admin]
+      summary: Get admin dashboard stats
+      responses:
+        "200":
+          description: Stats summary
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/BusinessStats"
+
+  /businesses/{id}:
+    get:
+      operationId: getBusiness
+      tags: [businesses, admin]
+      summary: Get business by ID (admin)
+      parameters:
+        - name: id
+          in: path
+          required: true
+          schema:
+            type: integer
+      responses:
+        "200":
+          description: Business details
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/Business"
+        "404":
+          description: Not found
+    patch:
+      operationId: updateBusiness
+      tags: [businesses, admin]
+      summary: Update a business
+      parameters:
+        - name: id
+          in: path
+          required: true
+          schema:
+            type: integer
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: "#/components/schemas/BusinessUpdate"
+      responses:
+        "200":
+          description: Updated business
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/Business"
+    delete:
+      operationId: deleteBusiness
+      tags: [businesses, admin]
+      summary: Delete a business
+      parameters:
+        - name: id
+          in: path
+          required: true
+          schema:
+            type: integer
+      responses:
+        "204":
+          description: Deleted
+
+  /businesses/{id}/toggle-status:
+    patch:
+      operationId: toggleBusinessStatus
+      tags: [businesses, admin]
+      summary: Activate or deactivate a business
+      parameters:
+        - name: id
+          in: path
+          required: true
+          schema:
+            type: integer
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: "#/components/schemas/StatusToggle"
+      responses:
+        "200":
+          description: Updated business
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/Business"
+
+  /businesses/{id}/extend:
+    patch:
+      operationId: extendBusiness
+      tags: [businesses, admin]
+      summary: Extend expiry date of a business
+      parameters:
+        - name: id
+          in: path
+          required: true
+          schema:
+            type: integer
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: "#/components/schemas/ExtendBusiness"
+      responses:
+        "200":
+          description: Updated business
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/Business"
+
+  /review/{slug}:
+    get:
+      operationId: getReviewPage
+      tags: [reviews]
+      summary: Get public review page data by slug
+      parameters:
+        - name: slug
+          in: path
+          required: true
+          schema:
+            type: string
+      responses:
+        "200":
+          description: Review page data
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ReviewPage"
+        "404":
+          description: Not found
+
+  /review/{slug}/generate:
+    post:
+      operationId: generateReview
+      tags: [reviews]
+      summary: Generate an AI review for a business
+      parameters:
+        - name: slug
+          in: path
+          required: true
+          schema:
+            type: string
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: "#/components/schemas/ReviewGenInput"
+      responses:
+        "200":
+          description: Generated review text
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ReviewGenResult"
+        "404":
+          description: Business not found
+        "403":
+          description: Business expired or disabled
+
+  /admin/login:
+    post:
+      operationId: adminLogin
+      tags: [admin]
+      summary: Admin login with Supabase token
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: "#/components/schemas/AdminLoginInput"
+      responses:
+        "200":
+          description: Authenticated
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/AdminLoginResult"
+        "401":
+          description: Unauthorized
+
+  /admin/verify:
+    get:
+      operationId: adminVerify
+      tags: [admin]
+      summary: Verify admin session token
+      responses:
+        "200":
+          description: Valid session
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/AdminVerifyResult"
+        "401":
+          description: Unauthorized
+
 components:
   schemas:
     HealthStatus:
@@ -34,3 +296,242 @@ components:
       required:
         - status
 
+    Business:
+      type: object
+      required: [id, name, slug, category, type, planLabel, startDate, expiryDate, isActive, isDisabled, createdAt]
+      properties:
+        id:
+          type: integer
+        name:
+          type: string
+        slug:
+          type: string
+        logoUrl:
+          type: ["string", "null"]
+        category:
+          type: string
+        location:
+          type: ["string", "null"]
+        googleReviewUrl:
+          type: ["string", "null"]
+        type:
+          type: string
+          enum: [demo, paid]
+        planLabel:
+          type: string
+          enum: [annual, quarterly, custom]
+        startDate:
+          type: string
+        expiryDate:
+          type: string
+        notes:
+          type: ["string", "null"]
+        isActive:
+          type: boolean
+        isDisabled:
+          type: boolean
+        languageEn:
+          type: boolean
+        languageHi:
+          type: boolean
+        languageGu:
+          type: boolean
+        services:
+          type: ["string", "null"]
+        daysLeft:
+          type: integer
+        status:
+          type: string
+          enum: [active, expiring, expired, disabled]
+        createdAt:
+          type: string
+
+    BusinessInput:
+      type: object
+      required: [name, slug, category, type, planLabel, startDate, expiryDate]
+      properties:
+        name:
+          type: string
+        slug:
+          type: string
+        logoUrl:
+          type: ["string", "null"]
+        category:
+          type: string
+        location:
+          type: ["string", "null"]
+        googleReviewUrl:
+          type: ["string", "null"]
+        type:
+          type: string
+          enum: [demo, paid]
+        planLabel:
+          type: string
+          enum: [annual, quarterly, custom]
+        startDate:
+          type: string
+        expiryDate:
+          type: string
+        notes:
+          type: ["string", "null"]
+        languageEn:
+          type: boolean
+        languageHi:
+          type: boolean
+        languageGu:
+          type: boolean
+        services:
+          type: ["string", "null"]
+
+    BusinessUpdate:
+      type: object
+      properties:
+        name:
+          type: string
+        slug:
+          type: string
+        logoUrl:
+          type: ["string", "null"]
+        category:
+          type: string
+        location:
+          type: ["string", "null"]
+        googleReviewUrl:
+          type: ["string", "null"]
+        type:
+          type: string
+          enum: [demo, paid]
+        planLabel:
+          type: string
+          enum: [annual, quarterly, custom]
+        startDate:
+          type: string
+        expiryDate:
+          type: string
+        notes:
+          type: ["string", "null"]
+        languageEn:
+          type: boolean
+        languageHi:
+          type: boolean
+        languageGu:
+          type: boolean
+        services:
+          type: ["string", "null"]
+
+    StatusToggle:
+      type: object
+      required: [isDisabled]
+      properties:
+        isDisabled:
+          type: boolean
+
+    ExtendBusiness:
+      type: object
+      required: [expiryDate]
+      properties:
+        expiryDate:
+          type: string
+
+    BusinessStats:
+      type: object
+      required: [total, active, expiring, expired, disabled, demo, paid]
+      properties:
+        total:
+          type: integer
+        active:
+          type: integer
+        expiring:
+          type: integer
+        expired:
+          type: integer
+        disabled:
+          type: integer
+        demo:
+          type: integer
+        paid:
+          type: integer
+
+    ReviewPage:
+      type: object
+      required: [id, name, slug, category, isActive, isDisabled, expiryDate, status]
+      properties:
+        id:
+          type: integer
+        name:
+          type: string
+        slug:
+          type: string
+        logoUrl:
+          type: ["string", "null"]
+        category:
+          type: string
+        location:
+          type: ["string", "null"]
+        googleReviewUrl:
+          type: ["string", "null"]
+        isActive:
+          type: boolean
+        isDisabled:
+          type: boolean
+        expiryDate:
+          type: string
+        status:
+          type: string
+        languageEn:
+          type: boolean
+        languageHi:
+          type: boolean
+        languageGu:
+          type: boolean
+        services:
+          type: ["string", "null"]
+
+    ReviewGenInput:
+      type: object
+      required: [tone, language]
+      properties:
+        tone:
+          type: string
+          enum: [short, friendly, detailed]
+        language:
+          type: string
+          enum: [en, hi, gu]
+        highlights:
+          type: ["string", "null"]
+
+    ReviewGenResult:
+      type: object
+      required: [review, language, tone]
+      properties:
+        review:
+          type: string
+        language:
+          type: string
+        tone:
+          type: string
+
+    AdminLoginInput:
+      type: object
+      required: [token]
+      properties:
+        token:
+          type: string
+
+    AdminLoginResult:
+      type: object
+      required: [success, email]
+      properties:
+        success:
+          type: boolean
+        email:
+          type: string
+
+    AdminVerifyResult:
+      type: object
+      required: [valid, email]
+      properties:
+        valid:
+          type: boolean
+        email:
+          type: string
