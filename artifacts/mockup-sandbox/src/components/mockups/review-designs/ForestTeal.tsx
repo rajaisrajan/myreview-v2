@@ -54,6 +54,11 @@ const keyframes = `
   60%  { transform: translate(80px, 50px)  scale(0.88);}
   100% { transform: translate(0px, 0px)    scale(1);   }
 }
+@keyframes shimmer-site {
+  0%   { background-position: 0%   50%; }
+  50%  { background-position: 100% 50%; }
+  100% { background-position: 0%   50%; }
+}
 `;
 
 const blobs = [
@@ -199,20 +204,27 @@ export function ForestTeal() {
 
           {/* Buttons */}
           <div style={{ display: "flex", flexDirection: "column", gap: 9 }}>
-            <button onClick={handleCopy} style={{
-              width: "100%", padding: "14px 0", borderRadius: 14, fontWeight: 700, fontSize: 14,
-              cursor: "pointer", border: "none",
-              background: "#18181b",
-              color: "white",
-              display: "flex", alignItems: "center", justifyContent: "center", gap: 8,
-              boxShadow: "0 4px 20px rgba(0,0,0,0.22)",
-              transition: "opacity 0.15s",
-              letterSpacing: "0.01em",
+            {/* Shimmer outline CTA — site palette */}
+            <div onClick={handleCopy} style={{ position: "relative", borderRadius: 14, padding: 2, cursor: "pointer",
+              background: "linear-gradient(90deg,#4f46e5,#7c3aed,#9333ea,#8b5cf6,#6366f1,#4f46e5)",
+              backgroundSize: "300% 300%",
+              animation: "shimmer-site 3s linear infinite",
+              boxShadow: "0 4px 20px rgba(99,102,241,0.25)",
             }}>
-              {copied
-                ? <><Check style={{ width: 16, height: 16 }} /> Copied! Opening Google...</>
-                : <><Copy style={{ width: 16, height: 16 }} /> Copy &amp; Post to Google</>}
-            </button>
+              <div style={{
+                borderRadius: 12, padding: "12px 0",
+                background: "rgba(255,255,255,0.18)",
+                backdropFilter: "blur(12px)",
+                WebkitBackdropFilter: "blur(12px)",
+                fontWeight: 700, fontSize: 14, color: "#18181b",
+                display: "flex", alignItems: "center", justifyContent: "center", gap: 8,
+                letterSpacing: "0.01em",
+              }}>
+                {copied
+                  ? <><Check style={{ width: 16, height: 16 }} /> Copied! Opening Google...</>
+                  : <><Copy style={{ width: 16, height: 16 }} /> Copy &amp; Post to Google</>}
+              </div>
+            </div>
             <button onClick={() => {}} style={{
               width: "100%", padding: "10px 0", borderRadius: 14, fontWeight: 600, fontSize: 13,
               cursor: "pointer", border: "1.5px solid rgba(0,0,0,0.10)",
