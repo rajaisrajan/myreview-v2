@@ -263,28 +263,26 @@ function Stat({ label, value, color = "text-foreground" }: { label: string; valu
 }
 
 /* ─────────────── Success QR Modal ─────────────── */
+const QR_DISPLAY_SIZE = 220;
+const QR_DOWNLOAD_SIZE = 1200;
+const QR_LOGO_RATIO = 0.20;
+
 function SuccessModal({ business, onClose }: { business: Business; onClose: () => void }) {
   const url = `${REVIEW_BASE}/${business.slug}`;
-  const qrRef = useRef<HTMLDivElement>(null);
+  const hiddenQrRef = useRef<HTMLDivElement>(null);
 
   const downloadQR = () => {
-    if (!qrRef.current) return;
-    const srcCanvas = qrRef.current.querySelector("canvas");
+    if (!hiddenQrRef.current) return;
+    const srcCanvas = hiddenQrRef.current.querySelector("canvas");
     if (!srcCanvas) { toast.error("QR not ready"); return; }
-    const size = 512;
-    const out = document.createElement("canvas");
-    out.width = size + 40;
-    out.height = size + 40;
-    const ctx = out.getContext("2d")!;
-    ctx.fillStyle = "#ffffff";
-    ctx.fillRect(0, 0, out.width, out.height);
-    ctx.drawImage(srcCanvas, 20, 20, size, size);
     const a = document.createElement("a");
     a.download = `${business.slug}-qr.png`;
-    a.href = out.toDataURL("image/png");
+    a.href = srcCanvas.toDataURL("image/png");
     a.click();
-    toast.success("QR downloaded!");
+    toast.success("High-res QR downloaded!");
   };
+
+  const logoSize = (size: number) => Math.round(size * QR_LOGO_RATIO);
 
   return (
     <div className="fixed inset-0 bg-black/60 backdrop-blur-sm z-50 flex items-center justify-center p-4">
@@ -297,7 +295,7 @@ function SuccessModal({ business, onClose }: { business: Business; onClose: () =
             </div>
             <span className="font-bold text-sm">Page Created!</span>
           </div>
-          <button onClick={downloadQR} title="Download QR Code"
+          <button onClick={downloadQR} title="Download print-quality QR Code"
             className="flex items-center gap-1.5 text-xs font-semibold text-primary hover:text-primary/70 border border-primary/30 hover:border-primary/60 px-3 py-1.5 rounded-lg transition-colors">
             <Download className="w-3.5 h-3.5" /> Download QR
           </button>
@@ -305,8 +303,38 @@ function SuccessModal({ business, onClose }: { business: Business; onClose: () =
 
         <p className="text-muted-foreground text-sm mb-4">{business.name} is live</p>
 
-        <div ref={qrRef} className="flex justify-center mb-4 p-3 bg-white rounded-xl">
-          <QRCodeCanvas value={url} size={160} level="H" />
+        {/* Display QR — white dots on transparent, logo centred */}
+        <div className="flex justify-center mb-4 rounded-xl overflow-hidden">
+          <QRCodeCanvas
+            value={url}
+            size={QR_DISPLAY_SIZE}
+            level="H"
+            bgColor="transparent"
+            fgColor="#ffffff"
+            imageSettings={{
+              src: "/favicon.svg",
+              height: logoSize(QR_DISPLAY_SIZE),
+              width: logoSize(QR_DISPLAY_SIZE),
+              excavate: true,
+            }}
+          />
+        </div>
+
+        {/* Hidden 1200 px canvas for print-quality download (dark dots, transparent bg) */}
+        <div ref={hiddenQrRef} style={{ position: "absolute", left: -9999, top: -9999, pointerEvents: "none" }}>
+          <QRCodeCanvas
+            value={url}
+            size={QR_DOWNLOAD_SIZE}
+            level="H"
+            bgColor="transparent"
+            fgColor="#1e1b4b"
+            imageSettings={{
+              src: "/favicon.svg",
+              height: logoSize(QR_DOWNLOAD_SIZE),
+              width: logoSize(QR_DOWNLOAD_SIZE),
+              excavate: true,
+            }}
+          />
         </div>
 
         <div className="bg-muted/60 rounded-xl px-4 py-3 flex items-center gap-2 mb-4 text-left overflow-hidden">
