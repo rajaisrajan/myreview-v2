@@ -269,20 +269,31 @@ const QR_LOGO_RATIO = 0.20;
 
 function SuccessModal({ business, onClose }: { business: Business; onClose: () => void }) {
   const url = `${REVIEW_BASE}/${business.slug}`;
-  const hiddenQrRef = useRef<HTMLDivElement>(null);
+  const hiddenDarkRef = useRef<HTMLDivElement>(null);
+  const hiddenWhiteRef = useRef<HTMLDivElement>(null);
 
-  const downloadQR = () => {
-    if (!hiddenQrRef.current) return;
-    const srcCanvas = hiddenQrRef.current.querySelector("canvas");
+  const logoSrc = business.logoUrl || "/favicon.svg";
+  const logoSize = (size: number) => Math.round(size * QR_LOGO_RATIO);
+  const imgSettings = (size: number) => ({
+    src: logoSrc,
+    height: logoSize(size),
+    width: logoSize(size),
+    excavate: true,
+  });
+
+  const downloadQR = (variant: "dark" | "white") => {
+    const ref = variant === "dark" ? hiddenDarkRef : hiddenWhiteRef;
+    if (!ref.current) return;
+    const srcCanvas = ref.current.querySelector("canvas");
     if (!srcCanvas) { toast.error("QR not ready"); return; }
     const a = document.createElement("a");
-    a.download = `${business.slug}-qr.png`;
+    a.download = `${business.slug}-qr-${variant}.png`;
     a.href = srcCanvas.toDataURL("image/png");
     a.click();
-    toast.success("High-res QR downloaded!");
+    toast.success(`${variant === "dark" ? "Dark" : "White"} QR downloaded!`);
   };
 
-  const logoSize = (size: number) => Math.round(size * QR_LOGO_RATIO);
+  const hiddenStyle: React.CSSProperties = { position: "absolute", left: -9999, top: -9999, pointerEvents: "none" };
 
   return (
     <div className="fixed inset-0 bg-black/60 backdrop-blur-sm z-50 flex items-center justify-center p-4">
@@ -295,15 +306,22 @@ function SuccessModal({ business, onClose }: { business: Business; onClose: () =
             </div>
             <span className="font-bold text-sm">Page Created!</span>
           </div>
-          <button onClick={downloadQR} title="Download print-quality QR Code"
-            className="flex items-center gap-1.5 text-xs font-semibold text-primary hover:text-primary/70 border border-primary/30 hover:border-primary/60 px-3 py-1.5 rounded-lg transition-colors">
-            <Download className="w-3.5 h-3.5" /> Download QR
-          </button>
+          {/* Two download variants */}
+          <div className="flex gap-1.5">
+            <button onClick={() => downloadQR("dark")} title="Dark QR — black dots, transparent bg (for light paper)"
+              className="flex items-center gap-1 text-xs font-semibold text-primary hover:text-primary/70 border border-primary/30 hover:border-primary/60 px-2.5 py-1.5 rounded-lg transition-colors">
+              <Download className="w-3 h-3" /> Dark
+            </button>
+            <button onClick={() => downloadQR("white")} title="White QR — white dots, transparent bg (for dark/black paper)"
+              className="flex items-center gap-1 text-xs font-semibold text-white/60 hover:text-white border border-white/20 hover:border-white/50 px-2.5 py-1.5 rounded-lg transition-colors">
+              <Download className="w-3 h-3" /> White
+            </button>
+          </div>
         </div>
 
         <p className="text-muted-foreground text-sm mb-4">{business.name} is live</p>
 
-        {/* Display QR — white dots on transparent, logo centred */}
+        {/* Display QR — white dots on transparent, business logo centred */}
         <div className="flex justify-center mb-4 rounded-xl overflow-hidden">
           <QRCodeCanvas
             value={url}
@@ -311,30 +329,22 @@ function SuccessModal({ business, onClose }: { business: Business; onClose: () =
             level="H"
             bgColor="transparent"
             fgColor="#ffffff"
-            imageSettings={{
-              src: "/favicon.svg",
-              height: logoSize(QR_DISPLAY_SIZE),
-              width: logoSize(QR_DISPLAY_SIZE),
-              excavate: true,
-            }}
+            imageSettings={imgSettings(QR_DISPLAY_SIZE)}
           />
         </div>
 
-        {/* Hidden 1200 px canvas for print-quality download (dark dots, transparent bg) */}
-        <div ref={hiddenQrRef} style={{ position: "absolute", left: -9999, top: -9999, pointerEvents: "none" }}>
-          <QRCodeCanvas
-            value={url}
-            size={QR_DOWNLOAD_SIZE}
-            level="H"
-            bgColor="transparent"
-            fgColor="#1e1b4b"
-            imageSettings={{
-              src: "/favicon.svg",
-              height: logoSize(QR_DOWNLOAD_SIZE),
-              width: logoSize(QR_DOWNLOAD_SIZE),
-              excavate: true,
-            }}
-          />
+        {/* Hidden 1200px — dark dots, transparent bg (for light paper) */}
+        <div ref={hiddenDarkRef} style={hiddenStyle}>
+          <QRCodeCanvas value={url} size={QR_DOWNLOAD_SIZE} level="H"
+            bgColor="transparent" fgColor="#1e1b4b"
+            imageSettings={imgSettings(QR_DOWNLOAD_SIZE)} />
+        </div>
+
+        {/* Hidden 1200px — white dots, transparent bg (for black/dark paper) */}
+        <div ref={hiddenWhiteRef} style={hiddenStyle}>
+          <QRCodeCanvas value={url} size={QR_DOWNLOAD_SIZE} level="H"
+            bgColor="transparent" fgColor="#ffffff"
+            imageSettings={imgSettings(QR_DOWNLOAD_SIZE)} />
         </div>
 
         <div className="bg-muted/60 rounded-xl px-4 py-3 flex items-center gap-2 mb-4 text-left overflow-hidden">
