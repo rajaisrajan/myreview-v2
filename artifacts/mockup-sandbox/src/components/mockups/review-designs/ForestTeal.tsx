@@ -149,17 +149,17 @@ export function ForestTeal() {
           <div>
             <p style={{ fontSize: 10, fontWeight: 700, letterSpacing: "0.18em", textTransform: "uppercase", color: "rgba(0,0,0,0.35)", marginBottom: 7 }}>Tone</p>
             <div style={{ display: "flex", gap: 7 }}>
-              {(["short","friendly","detailed"] as const).map((t, i) => {
-                const cols = ["#ff69b4","#9333ea","#6366f1"];
+              {(["short","friendly","detailed"] as const).map((t) => {
                 const on = tone === t;
                 return (
                   <button key={t} onClick={() => setTone(t)} style={{
                     flex: 1, padding: "8px 0", borderRadius: 12, fontSize: 11, fontWeight: 700,
                     textTransform: "capitalize", cursor: "pointer",
-                    border: `1.5px solid ${on ? cols[i] : "rgba(0,0,0,0.09)"}`,
-                    background: on ? `${cols[i]}18` : "rgba(255,255,255,0.65)",
-                    color: on ? cols[i] : "rgba(0,0,0,0.42)",
+                    border: "none",
+                    background: on ? "#18181b" : "rgba(0,0,0,0.06)",
+                    color: on ? "#ffffff" : "rgba(0,0,0,0.45)",
                     transition: "all 0.15s",
+                    boxShadow: on ? "0 2px 8px rgba(0,0,0,0.18)" : "none",
                   }}>{t}</button>
                 );
               })}
@@ -170,17 +170,17 @@ export function ForestTeal() {
           <div>
             <p style={{ fontSize: 10, fontWeight: 700, letterSpacing: "0.18em", textTransform: "uppercase", color: "rgba(0,0,0,0.35)", marginBottom: 7 }}>Language</p>
             <div style={{ display: "flex", gap: 7 }}>
-              {(["EN","HI","GU"] as const).map((l, i) => {
-                const cols = ["#00bcd4","#32cd32","#ffa500"];
+              {(["EN","HI","GU"] as const).map((l) => {
                 const on = language === l.toLowerCase();
                 return (
                   <button key={l} onClick={() => setLanguage(l.toLowerCase() as any)} style={{
                     flex: 1, padding: "8px 0", borderRadius: 12, fontSize: 11, fontWeight: 700,
                     cursor: "pointer",
-                    border: `1.5px solid ${on ? cols[i] : "rgba(0,0,0,0.09)"}`,
-                    background: on ? `${cols[i]}20` : "rgba(255,255,255,0.65)",
-                    color: on ? cols[i] : "rgba(0,0,0,0.42)",
+                    border: "none",
+                    background: on ? "#18181b" : "rgba(0,0,0,0.06)",
+                    color: on ? "#ffffff" : "rgba(0,0,0,0.45)",
                     transition: "all 0.15s",
+                    boxShadow: on ? "0 2px 8px rgba(0,0,0,0.18)" : "none",
                   }}>{l}</button>
                 );
               })}
@@ -202,11 +202,12 @@ export function ForestTeal() {
             <button onClick={handleCopy} style={{
               width: "100%", padding: "14px 0", borderRadius: 14, fontWeight: 700, fontSize: 14,
               cursor: "pointer", border: "none",
-              background: "linear-gradient(135deg, #ff69b4 0%, #ffa500 35%, #6366f1 70%, #9333ea 100%)",
+              background: "#18181b",
               color: "white",
               display: "flex", alignItems: "center", justifyContent: "center", gap: 8,
-              boxShadow: "0 6px 24px rgba(147,51,234,0.28)",
+              boxShadow: "0 4px 20px rgba(0,0,0,0.22)",
               transition: "opacity 0.15s",
+              letterSpacing: "0.01em",
             }}>
               {copied
                 ? <><Check style={{ width: 16, height: 16 }} /> Copied! Opening Google...</>
@@ -214,8 +215,8 @@ export function ForestTeal() {
             </button>
             <button onClick={() => {}} style={{
               width: "100%", padding: "10px 0", borderRadius: 14, fontWeight: 600, fontSize: 13,
-              cursor: "pointer", border: "1.5px solid rgba(0,0,0,0.09)",
-              background: "rgba(255,255,255,0.65)", color: "rgba(0,0,0,0.42)",
+              cursor: "pointer", border: "1.5px solid rgba(0,0,0,0.10)",
+              background: "rgba(255,255,255,0.55)", color: "rgba(0,0,0,0.40)",
               display: "flex", alignItems: "center", justifyContent: "center", gap: 8,
               transition: "all 0.15s",
             }}>
