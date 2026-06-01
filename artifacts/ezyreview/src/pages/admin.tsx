@@ -168,8 +168,8 @@ function BusinessForm({ form, onSubmit, isLoading, submitLabel }: {
         </div>
 
         <div className="col-span-2">
-          <label className="form-label">Services <span className="normal-case font-normal text-muted-foreground">(comma-separated)</span></label>
-          <input {...form.register("services")} placeholder="e.g. Dine-in, Takeaway, Catering" className="admin-input w-full" />
+          <label className="form-label">Keywords / Highlights <span className="normal-case font-normal text-muted-foreground">(comma-separated — shown as selectable chips on review page)</span></label>
+          <input {...form.register("services")} placeholder="e.g. Great coffee, Cozy atmosphere, Free WiFi, Fast service" className="admin-input w-full" />
         </div>
 
         <div className="col-span-2">

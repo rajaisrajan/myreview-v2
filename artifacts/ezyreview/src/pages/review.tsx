@@ -1,13 +1,13 @@
-import { useState, useEffect } from "react";
+import { useState, useEffect, useRef } from "react";
 import { useParams } from "wouter";
 import { motion, AnimatePresence } from "framer-motion";
 import { useGetReviewPage, useGenerateReview, getGetReviewPageQueryKey } from "@workspace/api-client-react";
-import { Loader2, Copy, Check, RefreshCw, MessageCircle, Star, Sparkles, MapPin } from "lucide-react";
+import { Loader2, Copy, Check, RefreshCw, Sparkles, MapPin, Star, MessageCircle } from "lucide-react";
 import { toast } from "sonner";
 
 /* ─── Google G SVG ─── */
 const GoogleG = () => (
-  <svg width="16" height="16" viewBox="0 0 24 24" aria-hidden="true">
+  <svg width="14" height="14" viewBox="0 0 24 24" aria-hidden="true" style={{ flexShrink: 0 }}>
     <path fill="#4285F4" d="M22.56 12.25c0-.78-.07-1.53-.2-2.25H12v4.26h5.92c-.26 1.37-1.04 2.53-2.21 3.31v2.77h3.57c2.08-1.92 3.28-4.74 3.28-8.09z" />
     <path fill="#34A853" d="M12 23c2.97 0 5.46-.98 7.28-2.66l-3.57-2.77c-.98.66-2.23 1.06-3.71 1.06-2.86 0-5.29-1.93-6.16-4.53H2.18v2.84C3.99 20.53 7.7 23 12 23z" />
     <path fill="#FBBC05" d="M5.84 14.09c-.22-.66-.35-1.36-.35-2.09s.13-1.43.35-2.09V7.07H2.18C1.43 8.55 1 10.22 1 12s.43 3.45 1.18 4.93l3.66-2.84z" />
@@ -15,64 +15,24 @@ const GoogleG = () => (
   </svg>
 );
 
-/* ─── Segmented pill control ─── */
-function SegmentedControl<T extends string>({
-  options, value, onChange, labelMap,
-  layoutId, disabled,
-}: {
-  options: readonly T[];
-  value: T;
-  onChange: (v: T) => void;
-  labelMap?: Record<T, string>;
-  layoutId: string;
-  disabled?: (v: T) => boolean;
-}) {
-  return (
-    <div className="relative flex p-1 rounded-xl gap-0" style={{ background: "rgba(0,0,0,0.06)" }}>
-      {options.map(opt => {
-        const isActive = value === opt;
-        const isDisabled = disabled?.(opt) ?? false;
-        return (
-          <button
-            key={opt}
-            onClick={() => !isDisabled && onChange(opt)}
-            disabled={isDisabled}
-            className="relative flex-1 py-[9px] z-10 text-xs font-bold capitalize transition-colors duration-150 disabled:opacity-30 disabled:cursor-not-allowed"
-            style={{ color: isActive ? "#ffffff" : "rgba(0,0,0,0.45)" }}
-          >
-            {isActive && (
-              <motion.div
-                layoutId={layoutId}
-                className="absolute inset-0 rounded-[10px]"
-                style={{ background: "#18181b", boxShadow: "0 2px 8px rgba(0,0,0,0.22)" }}
-                transition={{ type: "spring", stiffness: 420, damping: 32 }}
-              />
-            )}
-            <span className="relative z-10">{labelMap ? labelMap[opt] : opt}</span>
-          </button>
-        );
-      })}
-    </div>
-  );
-}
-
-/* ─── stagger container ─── */
+/* ─── stagger variants ─── */
 const cardVariants = {
   hidden: {},
-  show: { transition: { staggerChildren: 0.07, delayChildren: 0.15 } },
+  show: { transition: { staggerChildren: 0.06, delayChildren: 0.1 } },
 };
-const rowVariants = {
-  hidden: { opacity: 0, y: 14 },
-  show: { opacity: 1, y: 0, transition: { type: "spring", stiffness: 300, damping: 28 } },
+const rowIn = {
+  hidden: { opacity: 0, y: 12 },
+  show: { opacity: 1, y: 0, transition: { type: "spring", stiffness: 320, damping: 28 } },
 };
 
 export default function ReviewPage() {
   const { slug } = useParams<{ slug: string }>();
-  const [tone, setTone] = useState<"short" | "friendly" | "detailed">("friendly");
   const [language, setLanguage] = useState<"en" | "hi" | "gu">("en");
   const [reviewText, setReviewText] = useState("");
   const [isCopied, setIsCopied] = useState(false);
   const [hasGenerated, setHasGenerated] = useState(false);
+  const [selectedHighlights, setSelectedHighlights] = useState<string[]>([]);
+  const textareaRef = useRef<HTMLTextAreaElement>(null);
 
   const { data: business, isLoading, error } = useGetReviewPage(slug || "", {
     query: { enabled: !!slug, queryKey: getGetReviewPageQueryKey(slug || "") },
@@ -80,11 +40,20 @@ export default function ReviewPage() {
 
   const generateMutation = useGenerateReview();
 
+  /* Auto-expand textarea height */
+  useEffect(() => {
+    const el = textareaRef.current;
+    if (!el) return;
+    el.style.height = "auto";
+    el.style.height = `${el.scrollHeight}px`;
+  }, [reviewText]);
+
+  /* Page title & favicon */
   useEffect(() => {
     if (!business) return;
     document.title = `${business.name} — Leave a Review`;
-    const existing = document.querySelector<HTMLLinkElement>("link[rel~='icon']");
     if (business.logoUrl) {
+      const existing = document.querySelector<HTMLLinkElement>("link[rel~='icon']");
       if (existing) { existing.href = business.logoUrl; }
       else {
         const link = document.createElement("link");
@@ -95,11 +64,18 @@ export default function ReviewPage() {
     return () => { document.title = "EzyReview"; };
   }, [business]);
 
-  const handleGenerate = (t = tone, l = language) => {
+  const handleGenerate = (l = language, hl = selectedHighlights) => {
     if (!business || !slug) return;
     if (business.status === "expired" || business.status === "disabled") return;
     generateMutation.mutate(
-      { slug, data: { tone: t, language: l } },
+      {
+        slug,
+        data: {
+          tone: "friendly",
+          language: l,
+          highlights: hl.length > 0 ? hl.join(", ") : null,
+        },
+      },
       {
         onSuccess: (result) => { setReviewText(result.review); setHasGenerated(true); },
         onError: () => toast.error("Failed to generate review. Please try again."),
@@ -109,16 +85,24 @@ export default function ReviewPage() {
 
   useEffect(() => {
     if (business && !hasGenerated && business.status !== "expired" && business.status !== "disabled") {
-      handleGenerate("friendly", "en");
+      handleGenerate("en", []);
     }
   }, [business]);
+
+  const toggleHighlight = (h: string) => {
+    const next = selectedHighlights.includes(h)
+      ? selectedHighlights.filter(x => x !== h)
+      : [...selectedHighlights, h];
+    setSelectedHighlights(next);
+    handleGenerate(language, next);
+  };
 
   const handleCopyAndPost = async () => {
     if (!reviewText) return;
     try {
       await navigator.clipboard.writeText(reviewText);
       setIsCopied(true);
-      toast.success("Review copied! Opening Google Reviews...");
+      toast.success("Review copied! Opening Google Reviews…");
       setTimeout(() => setIsCopied(false), 2500);
       if (business?.googleReviewUrl) {
         setTimeout(() => window.open(business.googleReviewUrl!, "_blank"), 400);
@@ -128,7 +112,7 @@ export default function ReviewPage() {
     }
   };
 
-  /* ─── Background (Holi blobs — unchanged) ─── */
+  /* ─── Background blobs (unchanged) ─── */
   const Bg = () => (
     <div className="fixed inset-0 overflow-hidden pointer-events-none">
       <div className="review-blob review-blob-1" />
@@ -142,6 +126,7 @@ export default function ReviewPage() {
     </div>
   );
 
+  /* ─── Loading ─── */
   if (isLoading) {
     return (
       <div className="min-h-[100dvh] relative flex items-center justify-center" style={{ background: "#ffffff" }}>
@@ -155,6 +140,7 @@ export default function ReviewPage() {
     );
   }
 
+  /* ─── Not found ─── */
   if (error || !business) {
     return (
       <div className="min-h-[100dvh] relative flex flex-col items-center justify-center p-6 text-center" style={{ background: "#ffffff" }}>
@@ -171,72 +157,69 @@ export default function ReviewPage() {
   }
 
   const isUnavailable = business.status === "expired" || business.status === "disabled";
-  const languageMap = { en: "EN", hi: "हिं", gu: "ગુ" } as const;
+
+  /* Parse keywords from services field */
+  const keywords = (business.services || "")
+    .split(",")
+    .map(s => s.trim())
+    .filter(Boolean);
+
+  /* Which languages are enabled */
+  const enabledLangs = [
+    { code: "en" as const, label: "English" },
+    { code: "hi" as const, label: "Hindi" },
+    { code: "gu" as const, label: "Gujarati" },
+  ].filter(l => {
+    if (l.code === "en") return true;
+    const key = `language${l.code.charAt(0).toUpperCase() + l.code.slice(1)}` as "languageEn" | "languageHi" | "languageGu";
+    return business[key];
+  });
 
   return (
     <div className="min-h-[100dvh] relative flex flex-col items-center justify-center py-8 px-4"
       style={{ background: "#ffffff" }}>
       <Bg />
 
-      {/* Top wordmark */}
-      <motion.div
-        initial={{ opacity: 0, y: -8 }} animate={{ opacity: 1, y: 0 }}
-        transition={{ delay: 0.05, duration: 0.4 }}
-        className="relative z-10 mb-5 flex items-center gap-2"
-      >
-        <span className="text-[10px] font-black tracking-[0.32em] uppercase" style={{ color: "rgba(99,102,241,0.40)" }}>
-          EzyReview
-        </span>
-        <span style={{ color: "rgba(0,0,0,0.12)", fontSize: 10 }}>·</span>
-        <span className="text-[10px] font-semibold tracking-wider" style={{ color: "rgba(0,0,0,0.28)" }}>
-          AI Review Generator
-        </span>
-      </motion.div>
-
       {/* CARD */}
       <motion.div
-        initial={{ opacity: 0, y: 36, scale: 0.97 }}
+        initial={{ opacity: 0, y: 32, scale: 0.97 }}
         animate={{ opacity: 1, y: 0, scale: 1 }}
-        transition={{ type: "spring", stiffness: 240, damping: 26, delay: 0.08 }}
+        transition={{ type: "spring", stiffness: 240, damping: 26, delay: 0.06 }}
         className="relative z-10 w-full"
         style={{ maxWidth: 368 }}
       >
         <div className="rounded-3xl overflow-hidden"
           style={{
-            background: "rgba(255,255,255,0.88)",
+            background: "rgba(255,255,255,0.90)",
             backdropFilter: "blur(40px)",
             WebkitBackdropFilter: "blur(40px)",
-            boxShadow: "0 24px 60px rgba(99,102,241,0.14), 0 8px 24px rgba(0,0,0,0.08), 0 0 0 1px rgba(255,255,255,0.9)",
+            boxShadow: "0 24px 64px rgba(99,102,241,0.13), 0 8px 24px rgba(0,0,0,0.07), 0 0 0 1px rgba(255,255,255,0.85)",
           }}>
 
-          {/* ── Rainbow strip ── */}
-          <div style={{ height: 4, background: "linear-gradient(90deg,#ff69b4,#ffa500,#ffd700,#32cd32,#00bcd4,#6366f1,#9333ea,#ff69b4)" }} />
-
           {/* ── Business header ── */}
-          <div className="px-6 pt-6 pb-5 text-center relative overflow-hidden"
+          <div className="px-6 pt-6 pb-4 text-center relative overflow-hidden"
             style={{ borderBottom: "1px solid rgba(0,0,0,0.06)" }}>
-            {/* Subtle header tint */}
-            <div className="absolute inset-0" style={{ background: "linear-gradient(180deg, rgba(99,102,241,0.04) 0%, transparent 100%)" }} />
+            <div className="absolute inset-0" style={{ background: "linear-gradient(180deg, rgba(99,102,241,0.05) 0%, transparent 100%)" }} />
 
-            {/* AI Powered badge */}
+            {/* AI Review Generator badge */}
             <motion.div
               initial={{ opacity: 0, scale: 0.7 }} animate={{ opacity: 1, scale: 1 }}
-              transition={{ delay: 0.4, type: "spring", stiffness: 400 }}
+              transition={{ delay: 0.35, type: "spring", stiffness: 400 }}
               className="inline-flex items-center gap-1.5 px-3 py-1 rounded-full mb-4 relative"
               style={{
                 background: "linear-gradient(135deg, rgba(99,102,241,0.10), rgba(147,51,234,0.10))",
                 border: "1px solid rgba(99,102,241,0.20)",
               }}>
               <Sparkles className="w-3 h-3 text-indigo-500" />
-              <span className="text-[10px] font-bold tracking-wider text-indigo-600 uppercase">AI Powered</span>
+              <span className="text-[10px] font-bold tracking-wider text-indigo-600 uppercase">AI Review Generator</span>
             </motion.div>
 
             {/* Logo */}
             <motion.div
               initial={{ scale: 0.6, opacity: 0 }} animate={{ scale: 1, opacity: 1 }}
-              transition={{ delay: 0.18, type: "spring", stiffness: 360, damping: 22 }}
-              className="w-[72px] h-[72px] rounded-2xl mx-auto mb-3 overflow-hidden relative"
-              style={{ boxShadow: "0 8px 28px rgba(99,102,241,0.22), 0 2px 8px rgba(0,0,0,0.10)" }}>
+              transition={{ delay: 0.15, type: "spring", stiffness: 360, damping: 22 }}
+              className="w-[70px] h-[70px] rounded-2xl mx-auto mb-3 overflow-hidden relative"
+              style={{ boxShadow: "0 8px 24px rgba(99,102,241,0.20), 0 2px 6px rgba(0,0,0,0.08)" }}>
               {business.logoUrl ? (
                 <img src={business.logoUrl} alt={business.name} className="w-full h-full object-cover" />
               ) : (
@@ -249,33 +232,30 @@ export default function ReviewPage() {
 
             <motion.h1
               initial={{ opacity: 0, y: 6 }} animate={{ opacity: 1, y: 0 }}
-              transition={{ delay: 0.25 }}
-              className="text-[22px] font-black text-zinc-900 mb-1 leading-tight">
+              transition={{ delay: 0.22 }}
+              className="text-xl font-black text-zinc-900 mb-1 leading-tight">
               {business.name}
             </motion.h1>
 
             {business.location && (
               <motion.p
-                initial={{ opacity: 0 }} animate={{ opacity: 1 }} transition={{ delay: 0.3 }}
+                initial={{ opacity: 0 }} animate={{ opacity: 1 }} transition={{ delay: 0.28 }}
                 className="text-xs text-zinc-400 mb-3 flex items-center justify-center gap-1">
                 <MapPin className="w-3 h-3" />{business.location}
               </motion.p>
             )}
 
-            {/* Stars */}
-            <div className="flex items-center justify-center gap-1 mb-0.5">
+            {/* Stars only */}
+            <div className="flex items-center justify-center gap-0.5">
               {[1,2,3,4,5].map(s => (
                 <motion.div key={s}
                   initial={{ opacity: 0, scale: 0, rotate: -20 }}
                   animate={{ opacity: 1, scale: 1, rotate: 0 }}
-                  transition={{ delay: 0.32 + s * 0.055, type: "spring", stiffness: 500, damping: 18 }}>
+                  transition={{ delay: 0.3 + s * 0.05, type: "spring", stiffness: 500, damping: 18 }}>
                   <Star className="w-5 h-5 fill-amber-400 stroke-amber-300" />
                 </motion.div>
               ))}
             </div>
-            <p className="text-[10px] font-semibold text-zinc-400 tracking-wide mt-1 flex items-center justify-center gap-1.5">
-              <GoogleG /> Google Reviews
-            </p>
           </div>
 
           {/* ── Body ── */}
@@ -285,77 +265,82 @@ export default function ReviewPage() {
                 <MessageCircle className="w-5 h-5 text-red-400" />
               </div>
               <h3 className="font-bold text-zinc-800 mb-2">This page has expired</h3>
-              <p className="text-zinc-400 text-sm mb-5">Contact the business owner to renew.</p>
-              <a href="https://wa.me/" target="_blank" rel="noopener noreferrer"
-                className="inline-flex items-center gap-2 bg-green-500 hover:bg-green-400 text-white px-5 py-2.5 rounded-xl font-bold text-sm transition-colors">
-                <MessageCircle className="w-4 h-4" /> Contact on WhatsApp
-              </a>
+              <p className="text-zinc-400 text-sm">Contact the business owner to renew.</p>
             </div>
           ) : (
             <motion.div
               variants={cardVariants} initial="hidden" animate="show"
-              className="px-5 pt-5 pb-6 flex flex-col gap-5">
+              className="px-4 pt-4 pb-5 flex flex-col gap-4">
 
-              {/* Step 1 — Tone */}
-              <motion.div variants={rowVariants}>
-                <div className="flex items-center justify-between mb-2.5">
-                  <span className="text-[10px] font-black uppercase tracking-[0.18em] text-zinc-400">Tone</span>
-                  <span className="text-[9px] font-bold text-zinc-300 tracking-widest uppercase">Step 01</span>
-                </div>
-                <SegmentedControl
-                  options={["short", "friendly", "detailed"] as const}
-                  value={tone}
-                  onChange={(t) => { setTone(t); handleGenerate(t, language); }}
-                  layoutId="tone-indicator"
-                />
-              </motion.div>
-
-              {/* Step 2 — Language */}
-              <motion.div variants={rowVariants}>
-                <div className="flex items-center justify-between mb-2.5">
-                  <span className="text-[10px] font-black uppercase tracking-[0.18em] text-zinc-400">Language</span>
-                  <span className="text-[9px] font-bold text-zinc-300 tracking-widest uppercase">Step 02</span>
-                </div>
-                <SegmentedControl
-                  options={["en", "hi", "gu"] as const}
-                  value={language}
-                  onChange={(l) => { setLanguage(l); handleGenerate(tone, l); }}
-                  labelMap={{ en: "EN", hi: "HI", gu: "GU" } as Record<"en"|"hi"|"gu", string>}
-                  layoutId="lang-indicator"
-                  disabled={(l) => {
-                    if (!business) return false;
-                    const key = `language${l.charAt(0).toUpperCase() + l.slice(1)}` as "languageEn" | "languageHi" | "languageGu";
-                    return !business[key];
-                  }}
-                />
-              </motion.div>
-
-              {/* Step 3 — Review text */}
-              <motion.div variants={rowVariants}>
-                <div className="flex items-center justify-between mb-2.5">
-                  <div className="flex items-center gap-1.5">
-                    <Sparkles className="w-3.5 h-3.5 text-indigo-400" />
-                    <span className="text-[10px] font-black uppercase tracking-[0.18em] text-zinc-400">Your Review</span>
+              {/* Language selector */}
+              {enabledLangs.length > 1 && (
+                <motion.div variants={rowIn}>
+                  <p className="text-[10px] font-bold uppercase tracking-widest text-zinc-400 mb-2">Language</p>
+                  <div className="flex flex-wrap gap-2">
+                    {enabledLangs.map(l => (
+                      <button key={l.code}
+                        onClick={() => { setLanguage(l.code); handleGenerate(l.code, selectedHighlights); }}
+                        className="px-4 py-2 rounded-full text-sm font-semibold transition-all duration-200"
+                        style={language === l.code
+                          ? { background: "linear-gradient(135deg, #4f46e5, #7c3aed)", color: "#fff", boxShadow: "0 4px 14px rgba(99,102,241,0.35)" }
+                          : { background: "rgba(0,0,0,0.04)", color: "rgba(0,0,0,0.45)", border: "1.5px solid rgba(0,0,0,0.08)" }
+                        }>
+                        {l.label}
+                      </button>
+                    ))}
                   </div>
-                  <span className="text-[9px] font-bold text-zinc-300 tracking-widest uppercase">Step 03</span>
-                </div>
+                </motion.div>
+              )}
 
+              {/* Highlights selector */}
+              {keywords.length > 0 && (
+                <motion.div variants={rowIn}>
+                  <div className="flex items-center gap-1.5 mb-2">
+                    <Sparkles className="w-3.5 h-3.5 text-indigo-400" />
+                    <p className="text-[10px] font-bold uppercase tracking-widest text-zinc-400">Select Services to Highlight</p>
+                  </div>
+                  <div className="flex flex-wrap gap-2">
+                    {keywords.map(kw => {
+                      const isSelected = selectedHighlights.includes(kw);
+                      return (
+                        <motion.button key={kw}
+                          whileTap={{ scale: 0.93 }}
+                          onClick={() => toggleHighlight(kw)}
+                          className="px-3 py-1.5 rounded-full text-xs font-semibold transition-all duration-200"
+                          style={isSelected
+                            ? {
+                                background: "linear-gradient(135deg, rgba(99,102,241,0.15), rgba(147,51,234,0.12))",
+                                color: "#4f46e5",
+                                border: "1.5px solid rgba(99,102,241,0.35)",
+                              }
+                            : {
+                                background: "rgba(0,0,0,0.03)",
+                                color: "rgba(0,0,0,0.45)",
+                                border: "1.5px solid rgba(0,0,0,0.10)",
+                              }
+                          }>
+                          {kw}
+                        </motion.button>
+                      );
+                    })}
+                  </div>
+                </motion.div>
+              )}
+
+              {/* Review text box */}
+              <motion.div variants={rowIn}>
                 <div className="relative rounded-xl overflow-hidden"
                   style={{
-                    background: "rgba(248,248,252,0.9)",
-                    border: "1.5px solid rgba(99,102,241,0.12)",
-                    boxShadow: "inset 0 2px 8px rgba(0,0,0,0.03)",
+                    background: "rgba(248,248,252,0.90)",
+                    border: "1.5px solid rgba(99,102,241,0.11)",
+                    boxShadow: "inset 0 2px 6px rgba(0,0,0,0.025)",
                   }}>
-                  {/* Subtle corner accent */}
-                  <div className="absolute top-0 right-0 w-16 h-16 pointer-events-none"
-                    style={{ background: "radial-gradient(circle at 100% 0%, rgba(99,102,241,0.08) 0%, transparent 70%)" }} />
 
                   <AnimatePresence mode="wait">
                     {generateMutation.isPending ? (
                       <motion.div key="loading"
                         initial={{ opacity: 0 }} animate={{ opacity: 1 }} exit={{ opacity: 0 }}
-                        className="flex flex-col items-center justify-center gap-3 py-10 px-4">
-                        {/* Animated dots */}
+                        className="flex flex-col items-center justify-center gap-3 py-9 px-4">
                         <div className="flex gap-1.5">
                           {[0,1,2].map(i => (
                             <motion.div key={i}
@@ -367,57 +352,60 @@ export default function ReviewPage() {
                         <span className="text-xs font-medium text-zinc-400">Writing your review with AI…</span>
                       </motion.div>
                     ) : (
-                      <motion.textarea key="text"
-                        initial={{ opacity: 0 }} animate={{ opacity: 1 }} transition={{ duration: 0.3 }}
-                        data-testid="review-textarea"
-                        className="w-full min-h-[110px] bg-transparent resize-none focus:outline-none text-sm leading-relaxed text-zinc-700 placeholder:text-zinc-300 px-4 py-3.5"
-                        value={reviewText}
-                        onChange={e => setReviewText(e.target.value)}
-                        placeholder="Your AI-generated review will appear here…"
-                      />
+                      <motion.div key="text" initial={{ opacity: 0 }} animate={{ opacity: 1 }}>
+                        <textarea
+                          ref={textareaRef}
+                          data-testid="review-textarea"
+                          className="w-full bg-transparent resize-none focus:outline-none text-sm leading-relaxed text-zinc-700 placeholder:text-zinc-300 px-4 py-3.5"
+                          style={{ overflow: "hidden", minHeight: 80 }}
+                          value={reviewText}
+                          onChange={e => setReviewText(e.target.value)}
+                          placeholder="Your AI-generated review will appear here…"
+                        />
+                        {reviewText && (
+                          <div className="px-4 pb-2.5 flex items-center justify-between">
+                            <span className="text-[10px] font-medium text-zinc-300">
+                              {enabledLangs.find(l => l.code === language)?.label ?? "English"} • 5★
+                            </span>
+                            <span className="text-[10px] text-zinc-300">{reviewText.length} chars</span>
+                          </div>
+                        )}
+                      </motion.div>
                     )}
                   </AnimatePresence>
-
-                  {/* Character count */}
-                  {reviewText && !generateMutation.isPending && (
-                    <div className="px-4 pb-2.5 flex justify-end">
-                      <span className="text-[10px] text-zinc-300 font-medium">{reviewText.length} chars</span>
-                    </div>
-                  )}
                 </div>
               </motion.div>
 
               {/* CTA Buttons */}
-              <motion.div variants={rowVariants} className="flex flex-col gap-2.5">
-                {/* Shimmer CTA */}
-                <motion.div
+              <motion.div variants={rowIn} className="flex flex-col gap-2.5">
+                {/* Copy & Post — solid fill, clearly visible */}
+                <motion.button
                   whileTap={{ scale: 0.97 }}
                   data-testid="button-copy-post"
-                  onClick={!reviewText || generateMutation.isPending ? undefined : handleCopyAndPost}
-                  className="shimmer-border-wrap"
-                  style={{ opacity: !reviewText || generateMutation.isPending ? 0.45 : 1 }}
-                >
-                  <button className="shimmer-border-inner" disabled={!reviewText || generateMutation.isPending}>
-                    {isCopied
-                      ? <><Check className="w-4 h-4" /> Copied! Opening Google…</>
-                      : <><Copy className="w-4 h-4" /> Copy &amp; Post to Google</>}
-                  </button>
-                </motion.div>
+                  onClick={handleCopyAndPost}
+                  disabled={!reviewText || generateMutation.isPending}
+                  className="w-full py-3.5 rounded-xl font-bold text-sm text-white flex items-center justify-center gap-2 transition-all disabled:opacity-40"
+                  style={{
+                    background: "linear-gradient(135deg, #4f46e5 0%, #7c3aed 100%)",
+                    boxShadow: "0 6px 20px rgba(99,102,241,0.40)",
+                  }}>
+                  {isCopied
+                    ? <><Check className="w-4 h-4" /> Copied! Opening Google…</>
+                    : <><Copy className="w-4 h-4" /> Copy &amp; Post to Google</>}
+                </motion.button>
 
-                {/* Google hint */}
-                <p className="text-center text-[10px] text-zinc-350 font-medium" style={{ color: "rgba(0,0,0,0.28)" }}>
-                  <span className="inline-flex items-center gap-1 justify-center">
-                    <GoogleG /> Copies review &amp; opens Google Maps
-                  </span>
-                </p>
-
-                <button data-testid="button-regenerate" onClick={() => handleGenerate()}
+                {/* Regenerate — with hover/click effects */}
+                <motion.button
+                  whileHover={{ scale: 1.02, backgroundColor: "rgba(99,102,241,0.07)" }}
+                  whileTap={{ scale: 0.96 }}
+                  data-testid="button-regenerate"
+                  onClick={() => handleGenerate()}
                   disabled={generateMutation.isPending}
                   className="w-full py-2.5 rounded-xl font-semibold text-xs transition-all flex items-center justify-center gap-2 disabled:opacity-40"
-                  style={{ border: "1.5px solid rgba(0,0,0,0.09)", background: "rgba(255,255,255,0.60)", color: "rgba(0,0,0,0.40)" }}>
+                  style={{ border: "1.5px solid rgba(99,102,241,0.18)", color: "rgba(0,0,0,0.42)", background: "transparent" }}>
                   <RefreshCw className={`w-3.5 h-3.5 ${generateMutation.isPending ? "animate-spin" : ""}`} />
                   Regenerate
-                </button>
+                </motion.button>
               </motion.div>
 
             </motion.div>
@@ -425,13 +413,21 @@ export default function ReviewPage() {
         </div>
       </motion.div>
 
-      {/* Footer */}
+      {/* Footer — more prominent */}
       <motion.div
-        initial={{ opacity: 0 }} animate={{ opacity: 1 }} transition={{ delay: 0.6 }}
-        className="relative z-10 mt-5 flex items-center gap-1.5 text-[10px] font-semibold tracking-widest uppercase"
-        style={{ color: "rgba(0,0,0,0.22)" }}>
-        Powered by
-        <span style={{ color: "rgba(99,102,241,0.55)", fontWeight: 900 }}>EzyReview</span>
+        initial={{ opacity: 0, y: 6 }} animate={{ opacity: 1, y: 0 }} transition={{ delay: 0.65 }}
+        className="relative z-10 mt-5 flex items-center gap-2">
+        <span className="text-[11px] font-medium" style={{ color: "rgba(0,0,0,0.24)" }}>Powered by</span>
+        <span className="text-[12px] font-black"
+          style={{
+            background: "linear-gradient(90deg, #6366f1, #8b5cf6, #a855f7)",
+            WebkitBackgroundClip: "text",
+            WebkitTextFillColor: "transparent",
+            backgroundClip: "text",
+          }}>
+          EzyReview
+        </span>
+        <Sparkles className="w-3 h-3 text-indigo-400" />
       </motion.div>
     </div>
   );
