@@ -10,4 +10,8 @@ export interface ReviewGenResult {
   review: string;
   language: string;
   tone: string;
+  /** The review angle selected by the AI for this generation. */
+  reviewAngle: string;
+  /** The business category used for this generation. */
+  category: string;
 }

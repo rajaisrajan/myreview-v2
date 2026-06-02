@@ -287,13 +287,16 @@ export const GenerateReviewParams = zod.object({
 export const GenerateReviewBody = zod.object({
   "tone": zod.enum(['short', 'friendly', 'detailed']),
   "language": zod.enum(['en', 'hi', 'gu']),
-  "highlights": zod.string().nullish()
+  "highlights": zod.string().nullish(),
+  "excludeAngle": zod.string().nullish().describe('The angle used in the previous generation — server will avoid repeating it.')
 })
 
 export const GenerateReviewResponse = zod.object({
   "review": zod.string(),
   "language": zod.string(),
-  "tone": zod.string()
+  "tone": zod.string(),
+  "reviewAngle": zod.string().describe('The review angle selected by the AI for this generation.'),
+  "category": zod.string().describe('The business category used for this generation.')
 })
 
 

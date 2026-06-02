@@ -13,4 +13,9 @@ export interface ReviewGenInput {
   language: ReviewGenInputLanguage;
   /** @nullable */
   highlights?: string | null;
+  /**
+     * The angle used in the previous generation — server will avoid repeating it.
+     * @nullable
+     */
+  excludeAngle?: string | null;
 }

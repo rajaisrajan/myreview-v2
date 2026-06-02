@@ -5,6 +5,16 @@ import { useGetReviewPage, useGenerateReview, getGetReviewPageQueryKey } from "@
 import { Loader2, Copy, Check, RefreshCw, Sparkles, MapPin, Star, MessageCircle, Pencil, ExternalLink } from "lucide-react";
 import { toast } from "sonner";
 
+/**
+ * DEBUG / TESTING FLAG
+ * ─────────────────────────────────────────────────────────────────
+ * Set to `true` to show a small panel with the AI generation context
+ * (business category + selected review angle) on the review page.
+ * Set to `false` to hide it completely in production.
+ * ─────────────────────────────────────────────────────────────────
+ */
+const SHOW_GENERATION_DEBUG = true;
+
 /* ─── stagger variants ─── */
 const cardVariants = {
   hidden: {},
@@ -23,6 +33,8 @@ export default function ReviewPage() {
   const [copiedInline, setCopiedInline] = useState(false);
   const [hasGenerated, setHasGenerated] = useState(false);
   const [selectedHighlights, setSelectedHighlights] = useState<string[]>([]);
+  const [lastAngle, setLastAngle] = useState<string>("");
+  const [debugInfo, setDebugInfo] = useState<{ category: string; angle: string } | null>(null);
   const textareaRef = useRef<HTMLTextAreaElement>(null);
 
   const { data: business, isLoading, error } = useGetReviewPage(slug || "", {
@@ -55,7 +67,7 @@ export default function ReviewPage() {
     return () => { document.title = "EzyReview"; };
   }, [business]);
 
-  const handleGenerate = (l = language, hl = selectedHighlights) => {
+  const handleGenerate = (l = language, hl = selectedHighlights, prevAngle = lastAngle) => {
     if (!business || !slug) return;
     if (business.status === "expired" || business.status === "disabled") return;
     generateMutation.mutate(
@@ -65,10 +77,18 @@ export default function ReviewPage() {
           tone: "friendly",
           language: l,
           highlights: hl.length > 0 ? hl.join(", ") : null,
+          excludeAngle: prevAngle || null,
         },
       },
       {
-        onSuccess: (result) => { setReviewText(result.review); setHasGenerated(true); },
+        onSuccess: (result) => {
+          setReviewText(result.review);
+          setHasGenerated(true);
+          setLastAngle(result.reviewAngle);
+          if (SHOW_GENERATION_DEBUG) {
+            setDebugInfo({ category: result.category, angle: result.reviewAngle });
+          }
+        },
         onError: () => toast.error("Failed to generate review. Please try again."),
       }
     );
@@ -477,6 +497,27 @@ export default function ReviewPage() {
           )}
         </div>
       </motion.div>
+
+      {/* ── Debug / Testing panel ── */}
+      {SHOW_GENERATION_DEBUG && debugInfo && (
+        <motion.div
+          initial={{ opacity: 0, y: 4 }} animate={{ opacity: 1, y: 0 }}
+          className="relative z-10 mt-4 flex items-center gap-2 px-3 py-2 rounded-xl"
+          style={{
+            background: "rgba(99,102,241,0.07)",
+            border: "1px dashed rgba(99,102,241,0.25)",
+            maxWidth: 390,
+            width: "100%",
+          }}
+        >
+          <span className="text-[9px] font-black uppercase tracking-widest text-indigo-400 shrink-0">Debug</span>
+          <span className="text-[9px] text-zinc-400 leading-none">
+            Category: <strong className="text-zinc-600">{debugInfo.category}</strong>
+            &nbsp;&nbsp;·&nbsp;&nbsp;
+            Angle: <strong className="text-zinc-600">{debugInfo.angle}</strong>
+          </span>
+        </motion.div>
+      )}
 
       {/* Footer */}
       <motion.div

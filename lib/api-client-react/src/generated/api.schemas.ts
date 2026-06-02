@@ -208,12 +208,21 @@ export interface ReviewGenInput {
   language: ReviewGenInputLanguage;
   /** @nullable */
   highlights?: string | null;
+  /**
+     * The angle used in the previous generation — server will avoid repeating it.
+     * @nullable
+     */
+  excludeAngle?: string | null;
 }
 
 export interface ReviewGenResult {
   review: string;
   language: string;
   tone: string;
+  /** The review angle selected by the AI for this generation. */
+  reviewAngle: string;
+  /** The business category used for this generation. */
+  category: string;
 }
 
 export interface AdminLoginInput {

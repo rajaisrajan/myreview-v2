@@ -1,0 +1,122 @@
+I want to improve my existing AI Google Review Generator.
+
+The website is already working. Do NOT redesign the UI or modify existing functionality unless required for this feature.
+
+Goal:
+Use BOTH Business Category and Review Angle as hidden AI context to generate more realistic and varied reviews.
+
+Requirements:
+
+---
+
+1. BUSINESS CATEGORY SUPPORT
+
+---
+
+The selected Business Category must influence review generation.
+
+Examples:
+
+Cafe:
+
+* 
+
+Restaurant:
+ 
+
+Hotel:
+ 
+Gym:
+
+ 
+Salon:
+ 
+
+The AI should naturally understand the category context  ( context in sense for ex cafe -> coffee,drinks,
+* ambience
+* seating
+-)and generate category-appropriate reviews.
+and tell me where can i add , remove or edit this category 
+---
+
+2. REVIEW ANGLES SUPPORT  
+Example angles: 
+* Recommendation
+* Appreciation
+* Personal Experience
+* First Visit 
+* Value For Money
+* Quick Feedback 
+
+The generator should randomly select a review angle internally.
+
+Avoid selecting the same angle repeatedly when generating multiple reviews in sequence.
+
+and tell me where can i add , remove or edit this  later.
+
+---
+
+3. AI PROMPT STRUCTURE
+ 
+* Business Category
+* Selected Highlights if selected any by customer
+* Selected Review Angle
+ 
+Generate a realistic Google review.
+
+Requirements:
+
+* Sound like a real customer.
+* Mention selected highlights naturally.
+* Reflect the selected review angle.
+* Use category-specific language when relevant.
+* Avoid sounding promotional.
+* Avoid repetitive phrases.
+* Avoid AI-sounding language.
+ 
+ 
+For testing purposes only:
+
+Display the selected category and review angle on the generated review page.
+
+Example:
+
+Category: Cafe
+Review Angle: Recommendation
+
+Place this in a small developer/testing section above  the review.
+make it very easy to remove  whenever i want to completly 
+
+5. PERFORMANCE REQUIREMENTS
+ 
+Important:
+ 
+* Do not increase generation latency.
+* Do not affect page rendering speed.
+* Do not create large category lookup operations on every render.   
+ 
+
+6. CODE QUALITY
+
+---
+
+Requirements:
+
+* Clean architecture.
+* Easy future maintenance.
+* Centralized configuration.
+* No duplicated logic.
+* No hardcoded category values scattered across components.
+* No hardcoded review angles scattered across components.
+* Keep existing generation flow intact.
+* Keep code readable and documented.
+
+At the end, tell me exactly:
+
+1. Which file controls categories.
+2. Which file controls review angles.
+3. Which file controls the debug/testing display.
+4. How to add a new category.
+5. How to add a new review angle.
+
+

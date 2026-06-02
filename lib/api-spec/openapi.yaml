@@ -499,10 +499,13 @@ components:
           enum: [en, hi, gu]
         highlights:
           type: ["string", "null"]
+        excludeAngle:
+          type: ["string", "null"]
+          description: The angle used in the previous generation — server will avoid repeating it.
 
     ReviewGenResult:
       type: object
-      required: [review, language, tone]
+      required: [review, language, tone, reviewAngle, category]
       properties:
         review:
           type: string
@@ -510,6 +513,12 @@ components:
           type: string
         tone:
           type: string
+        reviewAngle:
+          type: string
+          description: The review angle selected by the AI for this generation.
+        category:
+          type: string
+          description: The business category used for this generation.
 
     AdminLoginInput:
       type: object

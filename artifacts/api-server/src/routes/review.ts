@@ -3,6 +3,8 @@ import { eq } from "drizzle-orm";
 import { db, businessesTable } from "@workspace/db";
 import { GetReviewPageParams, GenerateReviewParams, GenerateReviewBody } from "@workspace/api-zod";
 import { logger } from "../lib/logger";
+import { getCategoryContext } from "../config/reviewCategories";
+import { pickReviewAngle } from "../config/reviewAngles";
 
 const router: IRouter = Router();
 
@@ -86,40 +88,52 @@ router.post("/review/:slug/generate", async (req, res): Promise<void> => {
     return;
   }
 
-  const { tone, language, highlights } = parsed.data;
+  const { language, highlights, excludeAngle } = parsed.data;
 
-  const toneDescriptions: Record<string, string> = {
-    short: "a short and concise 1-2 sentence",
-    friendly: "a warm, friendly 2-3 sentence",
-    detailed: "a detailed and descriptive 4-5 sentence",
-  };
+  /* ── Pick review angle, avoiding the previous one ── */
+  const reviewAngle = pickReviewAngle(excludeAngle ?? undefined);
 
+  /* ── Category context from config ── */
+  const categoryContext = getCategoryContext(business.category);
+
+  /* ── Language instruction ── */
   const languageInstructions: Record<string, string> = {
     en: "Write in English.",
     hi: "Write in Hindi (Devanagari script).",
     gu: "Write in Gujarati script.",
   };
 
-  const servicesList = business.services
-    ? `The business offers: ${business.services}.`
+  /* ── Build prompt ── */
+  const highlightsLine = highlights
+    ? `Selected Highlights: ${highlights}`
     : "";
 
-  const highlightsList = highlights
-    ? `The customer wants to highlight: ${highlights}.`
+  const categoryContextLine = categoryContext
+    ? `Category aspects to draw from naturally: ${categoryContext}`
     : "";
 
   const prompt = `You are a helpful assistant that writes authentic Google reviews for local businesses.
 
-Write ${toneDescriptions[tone] || "a friendly"} Google review for "${business.name}", a ${business.category} located in ${business.location || "the local area"}.
-${servicesList}
-${highlightsList}
+Business: "${business.name}"
+Business Category: ${business.category}
+Location: ${business.location || "local area"}
+${categoryContextLine}
+
+Review Angle: ${reviewAngle}
+${highlightsLine}
+
+Write a realistic Google review from the perspective of a satisfied customer visiting this ${business.category}.
 
 Requirements:
-- Write as if you are a happy customer who just visited
-- Sound natural and authentic, NOT like AI-generated content
+- Sound like a real customer — not AI-generated
+- Reflect the review angle: "${reviewAngle}"
+- Use language and topics natural to a ${business.category} customer
+- If highlights are provided, mention them naturally within the review
+- ${languageInstructions[language] || "Write in English."}
 - Do NOT mention AI, review generation, or any meta-commentary
 - Do NOT use emojis
-- ${languageInstructions[language] || "Write in English."}
+- Avoid promotional or overly formal language
+- Avoid repetitive phrases
 - Return ONLY the review text, nothing else`;
 
   try {
@@ -139,8 +153,8 @@ Requirements:
       body: JSON.stringify({
         model: "meta/llama-3.1-8b-instruct",
         messages: [{ role: "user", content: prompt }],
-        temperature: 0.8,
-        max_tokens: 300,
+        temperature: 0.85,
+        max_tokens: 320,
         top_p: 0.95,
       }),
     });
@@ -162,7 +176,13 @@ Requirements:
       return;
     }
 
-    res.json({ review: reviewText, language, tone });
+    res.json({
+      review: reviewText,
+      language,
+      tone: "friendly",
+      reviewAngle,
+      category: business.category,
+    });
   } catch (err) {
     req.log.error({ err }, "Review generation failed");
     res.status(500).json({ error: "Failed to generate review" });
